@@ -64,6 +64,8 @@ Paste the Gitea token as a single line. This configuration uses plain HTTP on
 loopback, so run the script on the FreeBSD host itself. If you later connect to
 Gitea remotely, use an HTTPS endpoint.
 
+To be able to audit repos, you also need user:read permission.
+
 ### Create the config file
 
 Paste this block on FreeBSD to generate a config. It limits the first run to one
@@ -189,3 +191,17 @@ The POSIX shell and mocked API suite can be run with `sh tests/mock-api.sh`.
 created private mirror and its sync behavior in that Gitea instance. The initial FreeBSD, OpenBSD and Git Bash
 portability run remains an operator/CI task; this workspace is Windows and
 does not provide those operating systems.
+
+## Sync everything now script
+`gh-sync-all.sh` will schedule all the repositories to sync immediately (it looks in `~/.config/ghsync/gitea.token` for the token hash).  You can see progress by logging in to gitea as an admin, going to Site Administration > Monitoring > Queues > and looking at the mirror queue (or http://localhost:3000/-/admin/monitor/queue).
+
+Sync all can be used before shutting down the server during periods when no activity will occur.
+
+`gh-set-sync-1h.sh` sets all the repositories for the user to have a 1 hour sync schedule.
+```
+export GITEA_TOKEN="$(cat ~/.config/ghsync/gitea.token)"
+sh ~/gh-set-sync-1h.sh
+unset GITEA_TOKEN
+```
+
+
