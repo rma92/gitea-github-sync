@@ -204,4 +204,4 @@ sh ~/gh-set-sync-1h.sh
 unset GITEA_TOKEN
 ```
 
-
+A single repo can be synced from the web if needed - go to the repo, Settings > Mirror Settings > "Synchronize Now".
