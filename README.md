@@ -35,6 +35,8 @@ and satisfy any organization approval policy. See [GitHub's token
 documentation](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 and [endpoint permission requirements](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens).
 
+GitHub > User Acount > Apps (https://github.com/settings/apps) > Fine-grained tokens
+
 On FreeBSD, create a token file with mode 600. Using `vi` avoids putting the
 token in shell history or a command argument:
 

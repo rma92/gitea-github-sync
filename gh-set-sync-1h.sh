@@ -16,29 +16,45 @@ api() {
         "$@"
 }
 
+# Encode a path component while keeping only RFC 3986 unreserved bytes literal.
+urlencode() {
+    printf '%s' "$1" | jq -sRr '@uri'
+}
+
 page=1
+failed=0
 
 while :; do
     repos=$(api \
         "$GITEA_URL/api/v1/user/repos?limit=50&page=$page")
-
     [ "$(printf '%s' "$repos" | jq 'length')" -gt 0 ] ||
         break
 
-    printf '%s' "$repos" |
-        jq -r '.[] | select(.mirror == true) | .full_name' |
-        while IFS= read -r repo; do
-            printf 'Updating %s ... ' "$repo"
+    mirrors=$(printf '%s' "$repos" |
+        jq -c '.[] | select(.mirror == true) | .full_name | gsub("\\r"; "")')
 
-            if api -X PATCH \
-                -d "{\"mirror_interval\":\"$INTERVAL\"}" \
-                "$GITEA_URL/api/v1/repos/$repo" >/dev/null
-            then
-                echo "OK"
-            else
-                echo "FAILED"
-            fi
-        done
+    while IFS= read -r repo_json; do
+        [ -n "$repo_json" ] || continue
+        repo=$(printf '%s' "$repo_json" | jq -r 'gsub("\\r"; "")')
+        owner=${repo%%/*}
+        name=${repo#*/}
+        url="$GITEA_URL/api/v1/repos/$(urlencode "$owner")/$(urlencode "$name")"
+        printf 'Updating %s\n  PATCH %s ... ' "$repo" "$url"
+
+        if api -X PATCH \
+            -d "{\"mirror_interval\":\"$INTERVAL\"}" \
+            "$url" >/dev/null
+        then
+            echo "OK"
+        else
+            echo "FAILED"
+            failed=1
+        fi
+    done <<EOF
+$mirrors
+EOF
 
     page=$((page + 1))
 done
+
+exit "$failed"

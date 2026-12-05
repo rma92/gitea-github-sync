@@ -2,7 +2,8 @@
 set -eu
 
 GITEA_URL="http://localhost:3000"
-TOKEN_FILE="$HOME/.config/ghsync/gitea.token"
+#TOKEN_FILE="$HOME/.config/ghsync/gitea.token"
+TOKEN_FILE="gitea.token"
 
 GITEA_TOKEN=$(cat "$TOKEN_FILE")
 
@@ -11,6 +12,11 @@ api() {
         -H "Authorization: token $GITEA_TOKEN" \
         -H "Content-Type: application/json" \
         "$@"
+}
+
+# Encode a path component while keeping only RFC 3986 unreserved bytes literal.
+urlencode() {
+    printf '%s' "$1" | jq -sRr '@uri'
 }
 
 page=1
@@ -24,21 +30,25 @@ while :; do
         break
 
     mirrors=$(printf '%s' "$repos" |
-        jq -r '.[] | select(.mirror == true) | .full_name')
+        jq -c '.[] | select(.mirror == true) | .full_name | gsub("\\r"; "")')
 
-    for repo in $mirrors; do
-        printf 'Queuing %s ... ' "$repo"
+    while IFS= read -r repo_json; do
+        [ -n "$repo_json" ] || continue
+        repo=$(printf '%s' "$repo_json" | jq -r 'gsub("\\r"; "")')
+        owner=${repo%%/*}
+        name=${repo#*/}
+        url="$GITEA_URL/api/v1/repos/$(urlencode "$owner")/$(urlencode "$name")/mirror-sync"
+        printf 'Queuing %s\n  POST %s ... ' "$repo" "$url"
 
-        if api -X POST \
-            "$GITEA_URL/api/v1/repos/$repo/mirror-sync" \
-            >/dev/null
-        then
+        if api -X POST "$url" >/dev/null; then
             echo "OK"
         else
             echo "FAILED"
             failed=1
         fi
-    done
+    done <<EOF
+$mirrors
+EOF
 
     page=$((page + 1))
 done
